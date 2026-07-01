@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>Email Classification Agent</title>
+	<style>
+		:root {
+			--bg: #07111f;
+			--bg-2: #0e1b33;
+			--panel: rgba(11, 20, 37, 0.72);
+			--panel-strong: rgba(14, 26, 48, 0.92);
+			--card: rgba(14, 26, 48, 0.6);
+			--line: rgba(148, 163, 184, 0.18);
+			--text: #ecf4ff;
+			--muted: #96a7c7;
+			--accent: #5eead4;
+			--accent-2: #60a5fa;
+			--warning: #fbbf24;
+			--danger: #fb7185;
+			--success: #34d399;
+			--shadow: 0 24px 80px rgba(1, 6, 18, 0.52);
+			--radius-xl: 28px;
+			--radius-lg: 20px;
+			--radius-md: 16px;
+			--radius-sm: 12px;
+		}
+
+		* { box-sizing: border-box; }
+		html, body { height: 100%; }
+		body {
+			margin: 0;
+			font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+			color: var(--text);
+			background:
+				radial-gradient(circle at top left, rgba(96, 165, 250, 0.22), transparent 28%),
+				radial-gradient(circle at 80% 20%, rgba(94, 234, 212, 0.2), transparent 24%),
+				linear-gradient(135deg, #050b15 0%, #0a1324 45%, #08101f 100%);
+			overflow-x: hidden;
+		}
+
+		body::before,
+		body::after {
+			content: "";
+			position: fixed;
+			inset: auto;
+			pointer-events: none;
+			z-index: 0;
+			border-radius: 999px;
+			filter: blur(40px);
+			opacity: 0.5;
+			animation: float 12s ease-in-out infinite;
+		}
+
+		body::before {
+			width: 280px;
+			height: 280px;
+			background: rgba(96, 165, 250, 0.18);
+			top: -80px;
+			right: -60px;
+		}
+
+		body::after {
+			width: 220px;
+			height: 220px;
+			background: rgba(94, 234, 212, 0.18);
+			left: -40px;
+			bottom: 20%;
+			animation-delay: -5s;
+		}
+
+		@keyframes float {
+			0%, 100% { transform: translateY(0px) translateX(0px) scale(1); }
+			50% { transform: translateY(24px) translateX(18px) scale(1.06); }
+		}
+
+		@keyframes fadeUp {
+			from { opacity: 0; transform: translateY(24px); }
+			to { opacity: 1; transform: translateY(0); }
+		}
+
+		@keyframes pulseGlow {
+			0%, 100% { box-shadow: 0 0 0 0 rgba(94, 234, 212, 0.24); }
+			50% { box-shadow: 0 0 0 18px rgba(94, 234, 212, 0); }
+		}
+
+		.shell {
+			position: relative;
+			z-index: 1;
+			min-height: 100vh;
+			display: grid;
+			place-items: center;
+			padding: 28px;
+		}
+
+		.app {
+			width: min(1400px, 100%);
+			display: grid;
+			grid-template-columns: 340px minmax(0, 1fr);
+			gap: 24px;
+			animation: fadeUp 0.8s ease both;
+		}
+
+		.sidebar,
+		.content,
+		.login-panel {
+			background: linear-gradient(180deg, rgba(16, 27, 48, 0.88), rgba(7, 14, 26, 0.8));
+			border: 1px solid var(--line);
+			border-radius: var(--radius-xl);
+			box-shadow: var(--shadow);
+			backdrop-filter: blur(20px);
+		}
+
+		.sidebar {
+			padding: 24px;
+			display: flex;
+			flex-direction: column;
+			gap: 18px;
+			position: sticky;
+			top: 24px;
+			height: calc(100vh - 48px);
+		}
+
+		.brand {
+			display: flex;
+			align-items: center;
+			gap: 14px;
+			padding: 4px 2px 18px;
+			border-bottom: 1px solid var(--line);
+		}
+
+		.brand-badge {
+			width: 54px;
+			height: 54px;
+			border-radius: 18px;
+			background: linear-gradient(145deg, rgba(94, 234, 212, 0.95), rgba(96, 165, 250, 0.9));
+			display: grid;
+			place-items: center;
+			color: #06101c;
+			font-weight: 900;
+			font-size: 1.1rem;
+			box-shadow: 0 18px 36px rgba(96, 165, 250, 0.25);
+			animation: pulseGlow 2.8s ease-in-out infinite;
+		}
+
+		.brand h1,
+		.hero h2,
+		.section-title {
+			margin: 0;
+		}
+
+		.brand h1 {
+			font-size: 1.05rem;
+			letter-spacing: 0.04em;
+		}
+
+		.brand p,
+		.muted {
+			margin: 0;
+			color: var(--muted);
+			line-height: 1.5;
+			font-size: 0.95rem;
+		}
+
+		.sidebar-card {
+			background: rgba(7, 13, 25, 0.54);
+			border: 1px solid rgba(148, 163, 184, 0.14);
+			border-radius: var(--radius-lg);
+			padding: 16px;
+			transition: transform 0.28s ease, border-color 0.28s ease, background 0.28s ease;
+		}
+
+		.sidebar-card:hover {
+			transform: translateY(-2px);
+			border-color: rgba(94, 234, 212, 0.34);
+			background: rgba(8, 18, 35, 0.66);
+		}
+
+		.sidebar-card h3,
+		.panel-title {
+			margin: 0 0 10px;
+			font-size: 0.92rem;
+			letter-spacing: 0.08em;
+			text-transform: uppercase;
+			color: #d8e7ff;
+		}
+
+		.metric-grid {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 12px;
+		}
+
+		.metric {
+			border-radius: 18px;
+			padding: 14px;
+			background: linear-gradient(180deg, rgba(15, 29, 54, 0.95), rgba(8, 17, 33, 0.9));
+			border: 1px solid rgba(148, 163, 184, 0.13);
+		}
+
+		.metric span {
+			display: block;
+			color: var(--muted);
+			font-size: 0.78rem;
+			margin-bottom: 6px;
+		}
+
+		.metric strong {
+			font-size: 1.55rem;
+			letter-spacing: -0.04em;
+		}
+
+		.nav {
+			display: grid;
+			gap: 10px;
+		}
+
+		.nav button,
+		.btn,
+		.chip,
+		.dropzone button,
+		.login-form button {
+			border: 0;
+			cursor: pointer;
+			font: inherit;
+			transition: transform 0.2s ease, opacity 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+		}
+
+		.nav button {
+			padding: 13px 15px;
+			text-align: left;
+			border-radius: 16px;
+			color: var(--text);
+			background: transparent;
+			border: 1px solid transparent;
+		}
+
+		.nav button.active,
+		.nav button:hover {
+			background: rgba(96, 165, 250, 0.12);
+			border-color: rgba(96, 165, 250, 0.18);
+			transform: translateX(4px);
+		}
+
+		.content {
+			padding: 24px;
+			display: grid;
+			gap: 20px;
+		}
+
+		.hero {
+			display: grid;
+			grid-template-columns: minmax(0, 1.5fr) minmax(280px, 0.8fr);
+			gap: 18px;
+			align-items: stretch;
+		}
+
+		.hero-card,
+		.panel,
+		.login-panel {
+			border-radius: var(--radius-lg);
+			border: 1px solid rgba(148, 163, 184, 0.15);
+			background: linear-gradient(180deg, rgba(12, 21, 39, 0.85), rgba(10, 17, 31, 0.7));
+		}
+
+		.hero-card {
+			padding: 24px;
+			position: relative;
+			overflow: hidden;
+			min-height: 260px;
+		}
+
+		.hero-card::after {
+			content: "";
+			position: absolute;
+			inset: auto -60px -80px auto;
+			width: 240px;
+			height: 240px;
+			background: radial-gradient(circle, rgba(94, 234, 212, 0.22), transparent 68%);
+			pointer-events: none;
+		}
+
+		.hero-kicker {
+			display: inline-flex;
+			align-items: center;
+			gap: 10px;
+			padding: 9px 13px;
+			border-radius: 999px;
+			color: #dffaf3;
+			background: rgba(94, 234, 212, 0.1);
+			border: 1px solid rgba(94, 234, 212, 0.18);
+			font-size: 0.85rem;
+		}
+
+		.hero h2 {
+			margin-top: 18px;
+			font-size: clamp(2rem, 5vw, 4.4rem);
+			line-height: 0.95;
+			letter-spacing: -0.06em;
+			max-width: 11ch;
+		}
+
+		.hero p {
+			max-width: 58ch;
+			margin: 16px 0 0;
+			color: #b2c6e4;
+			line-height: 1.65;
+		}
+
+		.hero-actions {
+			margin-top: 22px;
+			display: flex;
+			flex-wrap: wrap;
+			gap: 12px;
+		}
+
+		.btn {
+			padding: 13px 18px;
+			border-radius: 14px;
+			font-weight: 700;
+			color: #eff8ff;
+			background: linear-gradient(135deg, rgba(96, 165, 250, 0.95), rgba(94, 234, 212, 0.9));
+			box-shadow: 0 18px 30px rgba(34, 88, 160, 0.25);
+		}
+
+		.btn.secondary {
+			background: rgba(10, 18, 34, 0.84);
+			border: 1px solid rgba(148, 163, 184, 0.2);
+			box-shadow: none;
+		}
+
+		.status-stack {
+			display: grid;
+			gap: 12px;
+		}
+
+		.status-card {
+			padding: 18px;
+			border-radius: 18px;
+			background: rgba(8, 16, 30, 0.78);
+			border: 1px solid rgba(148, 163, 184, 0.14);
+		}
+
+		.status-card strong {
+			display: block;
+			margin-bottom: 8px;
+			font-size: 1rem;
+		}
+
+		.progress {
+			height: 10px;
+			border-radius: 999px;
+			background: rgba(148, 163, 184, 0.12);
+			overflow: hidden;
+			margin-top: 12px;
+		}
+
+		.progress > span {
+			display: block;
+			height: 100%;
+			width: 72%;
+			background: linear-gradient(90deg, var(--accent-2), var(--accent));
+			border-radius: inherit;
+		}
+
+		.workspace {
+			display: grid;
+			grid-template-columns: minmax(0, 1.1fr) minmax(320px, 0.9fr);
+			gap: 18px;
+		}
+
+		.panel {
+			padding: 20px;
+			display: grid;
+			gap: 16px;
+		}
+
+		.toolbar {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 10px;
+			justify-content: space-between;
+			align-items: center;
+		}
+
+		.chip {
+			padding: 10px 14px;
+			border-radius: 999px;
+			background: rgba(96, 165, 250, 0.12);
+			color: #d9ecff;
+			border: 1px solid rgba(96, 165, 250, 0.18);
+		}
+
+		.dropzone {
+			min-height: 260px;
+			border-radius: 24px;
+			border: 1.5px dashed rgba(148, 163, 184, 0.24);
+			background:
+				linear-gradient(180deg, rgba(10, 19, 35, 0.88), rgba(9, 14, 25, 0.82));
+			padding: 18px;
+			display: grid;
+			gap: 14px;
+			align-content: center;
+			justify-items: center;
+			text-align: center;
+			transition: border-color 0.25s ease, transform 0.25s ease, background 0.25s ease;
+		}
+
+		.dropzone.dragover {
+			transform: scale(1.01);
+			border-color: rgba(94, 234, 212, 0.65);
+			background: rgba(8, 26, 35, 0.96);
+		}
+
+		.dropzone h3 {
+			margin: 0;
+			font-size: 1.2rem;
+		}
+
+		.dropzone p {
+			margin: 0;
+			color: var(--muted);
+			max-width: 46ch;
+		}
+
+		.dropzone button {
+			padding: 11px 16px;
+			border-radius: 12px;
+			background: rgba(94, 234, 212, 0.14);
+			color: #dcfffb;
+			border: 1px solid rgba(94, 234, 212, 0.22);
+		}
+
+		.live-form {
+			display: grid;
+			gap: 12px;
+			margin-top: 14px;
+		}
+
+		.live-form textarea {
+			width: 100%;
+			min-height: 140px;
+			padding: 14px 16px;
+			border-radius: 14px;
+			border: 1px solid rgba(148, 163, 184, 0.18);
+			background: rgba(255, 255, 255, 0.04);
+			color: var(--text);
+			outline: none;
+			resize: vertical;
+			font: inherit;
+		}
+
+		.live-result {
+			padding: 14px;
+			border-radius: 16px;
+			border: 1px solid rgba(148, 163, 184, 0.14);
+			background: rgba(8, 16, 30, 0.72);
+			display: grid;
+			gap: 10px;
+		}
+
+		.result-pill {
+			display: inline-flex;
+			width: fit-content;
+			padding: 6px 10px;
+			border-radius: 999px;
+			font-size: 0.8rem;
+			background: rgba(94, 234, 212, 0.16);
+			color: #dcfffb;
+		}
+
+		.result-score {
+			font-size: 1.6rem;
+			font-weight: 800;
+			letter-spacing: -0.04em;
+		}
+
+		.folder-grid {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 12px;
+			width: 100%;
+		}
+
+		.folder {
+			min-height: 112px;
+			padding: 14px;
+			border-radius: 18px;
+			background: rgba(10, 18, 33, 0.8);
+			border: 1px solid rgba(148, 163, 184, 0.15);
+			text-align: left;
+			display: grid;
+			gap: 6px;
+			align-content: start;
+			transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+		}
+
+		.folder:hover {
+			transform: translateY(-2px);
+			border-color: rgba(96, 165, 250, 0.26);
+			background: rgba(14, 28, 51, 0.88);
+		}
+
+		.folder .tag {
+			display: inline-flex;
+			width: fit-content;
+			padding: 6px 10px;
+			border-radius: 999px;
+			font-size: 0.8rem;
+			background: rgba(148, 163, 184, 0.12);
+			color: #d9ecff;
+		}
+
+		.folder .count {
+			font-size: 1.9rem;
+			font-weight: 800;
+		}
+
+		.mail-list {
+			display: grid;
+			gap: 12px;
+		}
+
+		.mail-item {
+			padding: 14px;
+			border-radius: 16px;
+			background: rgba(10, 18, 33, 0.72);
+			border: 1px solid rgba(148, 163, 184, 0.14);
+			display: grid;
+			gap: 8px;
+			cursor: grab;
+			user-select: none;
+			transition: transform 0.2s ease, border-color 0.2s ease;
+		}
+
+		.mail-item:active { cursor: grabbing; }
+
+		.mail-item:hover {
+			transform: translateY(-2px);
+			border-color: rgba(94, 234, 212, 0.24);
+		}
+
+		.mail-top {
+			display: flex;
+			gap: 10px;
+			justify-content: space-between;
+			flex-wrap: wrap;
+		}
+
+		.mail-subject {
+			font-weight: 800;
+		}
+
+		.badge {
+			padding: 6px 10px;
+			border-radius: 999px;
+			font-size: 0.78rem;
+			background: rgba(148, 163, 184, 0.1);
+			color: #dce7fb;
+		}
+
+		.badge.work { background: rgba(96, 165, 250, 0.16); }
+		.badge.finance { background: rgba(251, 191, 36, 0.16); }
+		.badge.promotion { background: rgba(251, 113, 133, 0.16); }
+		.badge.social { background: rgba(94, 234, 212, 0.16); }
+		.badge.updates { background: rgba(167, 139, 250, 0.16); }
+		.badge.spam { background: rgba(248, 113, 113, 0.18); }
+		.badge.other { background: rgba(148, 163, 184, 0.16); }
+
+		.console {
+			min-height: 100%;
+			display: grid;
+			gap: 14px;
+		}
+
+		.console-card {
+			padding: 18px;
+			border-radius: 18px;
+			background: rgba(8, 16, 30, 0.78);
+			border: 1px solid rgba(148, 163, 184, 0.14);
+		}
+
+		.console-grid {
+			display: grid;
+			gap: 10px;
+		}
+
+		.console-row {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			gap: 12px;
+			padding: 10px 12px;
+			border-radius: 14px;
+			background: rgba(255, 255, 255, 0.03);
+		}
+
+		.confidence-bar {
+			width: 100%;
+			height: 8px;
+			border-radius: 999px;
+			background: rgba(148, 163, 184, 0.12);
+			overflow: hidden;
+			margin-top: 10px;
+		}
+
+		.confidence-bar span {
+			display: block;
+			height: 100%;
+			width: 0;
+			border-radius: inherit;
+			background: linear-gradient(90deg, var(--warning), var(--accent));
+			transition: width 0.4s ease;
+		}
+
+		.toast {
+			position: fixed;
+			right: 24px;
+			bottom: 24px;
+			z-index: 4;
+			padding: 14px 16px;
+			border-radius: 14px;
+			background: rgba(8, 16, 30, 0.94);
+			border: 1px solid rgba(94, 234, 212, 0.22);
+			color: var(--text);
+			box-shadow: var(--shadow);
+			transform: translateY(120%);
+			opacity: 0;
+			transition: transform 0.28s ease, opacity 0.28s ease;
+		}
+
+		.toast.show {
+			transform: translateY(0);
+			opacity: 1;
+		}
+
+		.login-screen {
+			display: grid;
+			place-items: center;
+			min-height: 100vh;
+			padding: 28px;
+		}
+
+		.login-panel {
+			width: min(920px, 100%);
+			display: grid;
+			grid-template-columns: minmax(0, 1.1fr) minmax(320px, 0.9fr);
+			overflow: hidden;
+			animation: fadeUp 0.8s ease both;
+		}
+
+		.login-visual {
+			padding: 28px;
+			background:
+				radial-gradient(circle at top left, rgba(94, 234, 212, 0.2), transparent 26%),
+				linear-gradient(180deg, rgba(14, 26, 48, 0.88), rgba(7, 14, 26, 0.86));
+			display: grid;
+			gap: 16px;
+			align-content: center;
+		}
+
+		.login-visual h2 {
+			margin: 0;
+			font-size: clamp(2rem, 4vw, 3.4rem);
+			line-height: 0.96;
+			letter-spacing: -0.05em;
+		}
+
+		.login-points {
+			display: grid;
+			gap: 12px;
+		}
+
+		.login-point {
+			padding: 14px;
+			border-radius: 16px;
+			background: rgba(8, 16, 30, 0.62);
+			border: 1px solid rgba(148, 163, 184, 0.14);
+		}
+
+		.login-form {
+			padding: 28px;
+			display: grid;
+			gap: 16px;
+			align-content: center;
+			background: rgba(8, 16, 30, 0.9);
+		}
+
+		.field {
+			display: grid;
+			gap: 8px;
+		}
+
+		.field label {
+			font-size: 0.9rem;
+			color: #dce7fb;
+		}
+
+		.field input {
+			width: 100%;
+			padding: 14px 16px;
+			border-radius: 14px;
+			border: 1px solid rgba(148, 163, 184, 0.18);
+			background: rgba(255, 255, 255, 0.04);
+			color: var(--text);
+			outline: none;
+			transition: border-color 0.2s ease, transform 0.2s ease;
+		}
+
+		.field input:focus {
+			border-color: rgba(94, 234, 212, 0.45);
+			transform: translateY(-1px);
+		}
+
+		.login-form button {
+			padding: 14px 18px;
+			border-radius: 14px;
+			background: linear-gradient(135deg, rgba(96, 165, 250, 0.95), rgba(94, 234, 212, 0.9));
+			color: #06101c;
+			font-weight: 800;
+		}
+
+		.hidden { display: none !important; }
+
+		@media (max-width: 1120px) {
+			.app,
+			.login-panel,
+			.hero,
+			.workspace {
+				grid-template-columns: 1fr;
+			}
+
+			.sidebar {
+				position: relative;
+				top: 0;
+				height: auto;
+			}
+		}
+
+		@media (max-width: 700px) {
+			.shell { padding: 16px; }
+			.content, .sidebar, .login-form, .login-visual, .hero-card, .panel { padding: 18px; }
+			.folder-grid { grid-template-columns: 1fr; }
+			.metric-grid { grid-template-columns: 1fr; }
+			.toast { left: 16px; right: 16px; bottom: 16px; }
+		}
+	</style>
+</head>
+<body>
+	<div class="shell">
+		<div id="loginView" class="login-screen">
+			<div class="login-panel">
+				<div class="login-visual">
+					<div class="hero-kicker">AI Inbox Command Center</div>
+					<h2>Classify every email with a living dashboard and animated workflow.</h2>
+					<p class="muted">Connect your classification backend, drag messages into folders, and watch the inbox reorganize itself in real time.</p>
+					<div class="login-points">
+						<div class="login-point"><strong>Real ML backend</strong><div class="muted">Uses the Flask + scikit-learn classifier already available in your project.</div></div>
+						<div class="login-point"><strong>Folder drag-and-drop</strong><div class="muted">Move messages into category buckets with smooth drop feedback.</div></div>
+						<div class="login-point"><strong>Fast onboarding</strong><div class="muted">Login screen transitions into the dashboard with motion and glow effects.</div></div>
+					</div>
+				</div>
+				<form class="login-form" id="loginForm">
+					<div>
+						<div class="panel-title">Secure Access</div>
+						<p class="muted">Use any email and password for the demo session.</p>
+					</div>
+					<div class="field">
+						<label for="email">Email</label>
+						<input id="email" type="email" placeholder="you@company.com" value="admin@inbox.ai" />
+					</div>
+					<div class="field">
+						<label for="password">Password</label>
+						<input id="password" type="password" placeholder="Enter your password" value="inbox123" />
+					</div>
+					<button type="submit">Enter Dashboard</button>
+					<p class="muted">Tip: start the Flask app in <span class="badge">Email Classification Agent.py</span> and the UI will call <span class="badge">/api/classify</span>.</p>
+				</form>
+			</div>
+		</div>
+
+		<div id="dashboardView" class="app hidden">
+			<aside class="sidebar">
+				<div class="brand">
+					<div class="brand-badge">ECA</div>
+					<div>
+						<h1>Email Classification Agent</h1>
+						<p>Live AI sorting and folder orchestration</p>
+					</div>
+				</div>
+
+				<div class="sidebar-card">
+					<h3>Overview</h3>
+					<div class="metric-grid">
+						<div class="metric"><span>Total</span><strong id="totalCount">6</strong></div>
+						<div class="metric"><span>Relevant</span><strong id="relevantCount">4</strong></div>
+						<div class="metric"><span>Ignored</span><strong id="ignoredCount">2</strong></div>
+						<div class="metric"><span>Score</span><strong id="relevanceScore">67%</strong></div>
+					</div>
+				</div>
+
+				<div class="sidebar-card">
+					<h3>Navigation</h3>
+					<div class="nav">
+						<button class="active" data-view="inbox">Inbox</button>
+						<button data-view="folders">Folders</button>
+						<button data-view="analytics">Analytics</button>
+						<button data-view="automation">Automation</button>
+					</div>
+				</div>
+
+				<div class="sidebar-card">
+					<h3>System Status</h3>
+					<p class="muted">Backend: <span id="apiStatus">Connected to local classifier</span></p>
+					<div class="progress"><span></span></div>
+				</div>
+			</aside>
+
+			<main class="content">
+				<section class="hero">
+					<div class="hero-card">
+						<div class="hero-kicker">Real machine-learning backend</div>
+						<h2>Sort inbox chaos into clean folders.</h2>
+						<p>The classifier scores each email with category confidence and the dashboard lets you route messages into work, finance, promotions, social, updates, spam, and other buckets through drag-and-drop.</p>
+						<div class="hero-actions">
+							<button class="btn" id="runDemo">Run Live Classification</button>
+							<button class="btn secondary" id="resetDemo">Reset Demo</button>
+						</div>
+					</div>
+					<div class="status-stack">
+						<div class="status-card">
+							<strong>Workflow health</strong>
+							<div class="muted">Current model confidence is updating from the backend response.</div>
+							<div class="progress"><span id="confidenceFill" style="width: 73%;"></span></div>
+						</div>
+						<div class="status-card">
+							<strong>Latency</strong>
+							<div class="muted" id="latencyValue">Measured on each classification run.</div>
+						</div>
+					</div>
+				</section>
+
+				<section class="workspace">
+					<div class="panel">
+						<div class="toolbar">
+							<div>
+								<div class="panel-title">Incoming emails</div>
+								<div class="muted">Drag messages onto folders or trigger backend classification.</div>
+							</div>
+							<span class="chip" id="selectionState">6 messages loaded</span>
+						</div>
+
+						<div id="mailList" class="mail-list"></div>
+					</div>
+
+					<div class="panel">
+						<div class="toolbar">
+							<div>
+								<div class="panel-title">Drop folders</div>
+								<div class="muted">Drop a message on a folder to move it instantly.</div>
+							</div>
+							<span class="chip">Animated workflow</span>
+						</div>
+
+						<div class="sidebar-card" style="padding: 18px;">
+							<h3>Live Email Checker</h3>
+							<p class="muted">Paste an email and classify it against the live model.</p>
+							<div class="live-form">
+								<div class="field">
+									<label for="liveSender">Sender</label>
+									<input id="liveSender" type="email" placeholder="sender@example.com" value="hr@company.com" />
+								</div>
+								<div class="field">
+									<label for="liveSubject">Subject</label>
+									<input id="liveSubject" type="text" placeholder="Email subject" value="Urgent: project review tomorrow" />
+								</div>
+								<div class="field">
+									<label for="liveBody">Email body</label>
+									<textarea id="liveBody" placeholder="Paste the full email body here">Please join the meeting at 10 AM tomorrow to review the final design and delivery timeline.</textarea>
+								</div>
+								<div class="hero-actions" style="margin-top: 0;">
+									<button class="btn" id="liveClassify" type="button">Check Live Email</button>
+									<button class="btn secondary" id="liveFillDemo" type="button">Load Promo Example</button>
+								</div>
+								<div class="live-result" id="liveResult">
+									<div class="muted">Waiting for a live classification.</div>
+								</div>
+							</div>
+						</div>
+
+						<div class="dropzone" id="dropzone">
+							<h3>Drop an email here to classify or move it</h3>
+							<p>Drag any email card onto a folder below. The UI will update the folder counts and show the message in the selected lane.</p>
+							<div class="folder-grid" id="folderGrid"></div>
+							<button id="sampleDrop">Highlight drop target</button>
+						</div>
+
+						<div class="console-card">
+							<div class="panel-title">Live output</div>
+							<div class="console-grid" id="summaryConsole"></div>
+						</div>
+					</div>
+				</section>
+			</main>
+		</div>
+	</div>
+
+	<div class="toast" id="toast">Ready.</div>
+
+	<script>
+		const loginView = document.getElementById('loginView');
+		const dashboardView = document.getElementById('dashboardView');
+		const loginForm = document.getElementById('loginForm');
+		const toast = document.getElementById('toast');
+		const mailList = document.getElementById('mailList');
+		const folderGrid = document.getElementById('folderGrid');
+		const summaryConsole = document.getElementById('summaryConsole');
+		const dropzone = document.getElementById('dropzone');
+		const runDemo = document.getElementById('runDemo');
+		const resetDemo = document.getElementById('resetDemo');
+		const sampleDrop = document.getElementById('sampleDrop');
+		const liveSender = document.getElementById('liveSender');
+		const liveSubject = document.getElementById('liveSubject');
+		const liveBody = document.getElementById('liveBody');
+		const liveClassify = document.getElementById('liveClassify');
+		const liveFillDemo = document.getElementById('liveFillDemo');
+		const liveResult = document.getElementById('liveResult');
+		const totalCount = document.getElementById('totalCount');
+		const relevantCount = document.getElementById('relevantCount');
+		const ignoredCount = document.getElementById('ignoredCount');
+		const relevanceScore = document.getElementById('relevanceScore');
+		const selectionState = document.getElementById('selectionState');
+		const confidenceFill = document.getElementById('confidenceFill');
+		const latencyValue = document.getElementById('latencyValue');
+
+		const API_URL = 'http://127.0.0.1:5000/api/classify';
+
+		const inboxSeed = [
+			{ id: 1, subject: 'Project review scheduled for Friday', body: 'Client wants a quick meeting about milestones and delivery timing.', sender: 'alex@studio.io', category: 'work', confidence: 0.91 },
+			{ id: 2, subject: 'Invoice ready and payment receipt attached', body: 'The finance team confirmed your recent invoice payment.', sender: 'billing@ledgerpay.com', category: 'finance', confidence: 0.95 },
+			{ id: 3, subject: 'Weekend birthday dinner invite', body: 'We would love to celebrate together on Saturday night.', sender: 'maria@friends.club', category: 'social', confidence: 0.84 },
+			{ id: 4, subject: 'Security update for your account', body: 'A policy change has been applied to your inbox.', sender: 'alerts@service.net', category: 'updates', confidence: 0.88 },
+			{ id: 5, subject: 'Limited time discount on premium plans', body: 'Upgrade now and unlock a special offer before midnight.', sender: 'offers@marketplace.com', category: 'promotion', confidence: 0.92 },
+			{ id: 6, subject: 'Urgent prize claim required', body: 'You won a free reward and must click immediately.', sender: 'winner@cash-drop.biz', category: 'spam', confidence: 0.99 },
+		];
+
+		const folderState = {
+			work: [], finance: [], promotion: [], social: [], updates: [], spam: [], other: []
+		};
+
+		let activeDragId = null;
+		let liveTypingTimer = null;
+
+		function showToast(message) {
+			toast.textContent = message;
+			toast.classList.add('show');
+			clearTimeout(showToast.timer);
+			showToast.timer = setTimeout(() => toast.classList.remove('show'), 1800);
+		}
+
+		function setLiveResult(message, category = 'waiting', confidence = null) {
+			const confidenceText = confidence === null ? '' : `<div class="result-score">${Math.round(confidence * 100)}%</div>`;
+			liveResult.innerHTML = `
+				<span class="result-pill">${category}</span>
+				${confidenceText}
+				<div class="muted">${message}</div>
+			`;
+		}
+
+		function renderFolders() {
+			folderGrid.innerHTML = '';
+			Object.keys(folderState).forEach((folderName) => {
+				const card = document.createElement('div');
+				card.className = 'folder';
+				card.dataset.folder = folderName;
+				card.innerHTML = `
+					<span class="tag">${folderName}</span>
+					<span class="count">${folderState[folderName].length}</span>
+					<span class="muted">Drop messages here to sort them automatically.</span>
+				`;
+				card.addEventListener('dragover', (event) => {
+					event.preventDefault();
+					card.classList.add('dragover');
+				});
+				card.addEventListener('dragleave', () => card.classList.remove('dragover'));
+				card.addEventListener('drop', (event) => {
+					event.preventDefault();
+					card.classList.remove('dragover');
+					moveEmailToFolder(activeDragId, folderName);
+				});
+				folderGrid.appendChild(card);
+			});
+		}
+
+		function renderMailList() {
+			mailList.innerHTML = '';
+			inboxSeed.forEach((email) => {
+				const item = document.createElement('article');
+				item.className = 'mail-item';
+				item.draggable = true;
+				item.dataset.id = email.id;
+				item.innerHTML = `
+					<div class="mail-top">
+						<div>
+							<div class="mail-subject">${email.subject}</div>
+							<div class="muted">${email.sender}</div>
+						</div>
+						<span class="badge ${email.category}">${email.category}</span>
+					</div>
+					<div class="muted">${email.body}</div>
+					<div class="muted">Confidence ${(email.confidence * 100).toFixed(0)}%</div>
+				`;
+				item.addEventListener('dragstart', () => {
+					activeDragId = email.id;
+					selectionState.textContent = `Dragging: ${email.subject}`;
+				});
+				mailList.appendChild(item);
+			});
+		}
+
+		function updateCounters(summary = null) {
+			if (summary) {
+				totalCount.textContent = summary.totalCount;
+				relevantCount.textContent = summary.relevantCount;
+				ignoredCount.textContent = summary.ignoredCount;
+				relevanceScore.textContent = `${summary.relevanceScore}%`;
+				confidenceFill.style.width = `${Math.min(100, Math.max(35, summary.relevanceScore))}%`;
+				summaryConsole.innerHTML = '';
+				Object.entries(summary.grouped).forEach(([folder, emails]) => {
+					const row = document.createElement('div');
+					row.className = 'console-row';
+					row.innerHTML = `<span>${folder}</span><strong>${emails.length}</strong>`;
+					summaryConsole.appendChild(row);
+				});
+				return;
+			}
+
+			const totals = Object.fromEntries(Object.keys(folderState).map((key) => [key, folderState[key].length]));
+			totalCount.textContent = inboxSeed.length;
+			relevantCount.textContent = inboxSeed.filter((email) => email.category !== 'spam' && email.category !== 'other').length;
+			ignoredCount.textContent = inboxSeed.filter((email) => email.category === 'spam' || email.category === 'other').length;
+			relevanceScore.textContent = `${Math.round((inboxSeed.length - totals.spam - totals.other) / inboxSeed.length * 100)}%`;
+		}
+
+		function moveEmailToFolder(emailId, folderName) {
+			const email = inboxSeed.find((item) => item.id === emailId);
+			if (!email) return;
+
+			Object.keys(folderState).forEach((folder) => {
+				folderState[folder] = folderState[folder].filter((item) => item.id !== emailId);
+			});
+			folderState[folderName].push(email);
+			renderFolders();
+			updateCounters();
+			selectionState.textContent = `Moved to ${folderName}`;
+			showToast(`Moved to ${folderName}`);
+		}
+
+		async function classifyWithBackend() {
+			const payload = {
+				emails: inboxSeed.map((email) => ({
+					subject: email.subject,
+					body: email.body,
+					sender: email.sender,
+				})),
+			};
+
+			const startedAt = performance.now();
+			try {
+				const response = await fetch(API_URL, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify(payload),
+				});
+
+				if (!response.ok) {
+					throw new Error(`HTTP ${response.status}`);
+				}
+
+				const summary = await response.json();
+				updateCounters(summary);
+				latencyValue.textContent = `API response in ${(performance.now() - startedAt).toFixed(0)} ms`;
+				showToast('Classifier response loaded');
+			} catch (error) {
+				latencyValue.textContent = 'Backend not reachable yet. Showing demo data.';
+				showToast('Backend unavailable: running with local demo state');
+				updateCounters();
+				console.warn(error);
+			}
+		}
+
+		async function classifyLiveEmail() {
+			const payload = {
+				emails: [{
+					subject: liveSubject.value.trim(),
+					body: liveBody.value.trim(),
+					sender: liveSender.value.trim(),
+				}],
+			};
+
+			try {
+				setLiveResult('Checking your email against the live model...', 'processing');
+				const response = await fetch(API_URL, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify(payload),
+				});
+
+				if (!response.ok) {
+					throw new Error(`HTTP ${response.status}`);
+				}
+
+				const summary = await response.json();
+				const [category, emails] = Object.entries(summary.grouped).find(([, items]) => items.length > 0) || ['other', []];
+				const result = emails[0] || {};
+				setLiveResult(
+					result.isRelevant ? 'This email looks relevant and can stay in the inbox.' : 'This email is likely non-essential and can be routed away.',
+					category,
+					result.confidence ?? 0.5
+				);
+				showToast(`Live email classified as ${category}`);
+			} catch (error) {
+				setLiveResult('Backend unavailable. Start the Flask app to enable live classification.', 'offline', 0.0);
+				console.warn(error);
+			}
+		}
+
+		function resetBoard() {
+			Object.keys(folderState).forEach((folder) => { folderState[folder] = []; });
+			selectionState.textContent = `${inboxSeed.length} messages loaded`;
+			renderFolders();
+			renderMailList();
+			updateCounters();
+			summaryConsole.innerHTML = '<div class="console-row"><span>System</span><strong>Ready</strong></div>';
+			showToast('Dashboard reset');
+		}
+
+		function syncLivePreview() {
+			clearTimeout(liveTypingTimer);
+			liveTypingTimer = setTimeout(() => {
+				classifyLiveEmail();
+			}, 450);
+		}
+
+		loginForm.addEventListener('submit', (event) => {
+			event.preventDefault();
+			loginView.classList.add('hidden');
+			dashboardView.classList.remove('hidden');
+			showToast('Welcome back');
+			renderFolders();
+			renderMailList();
+			updateCounters();
+			classifyWithBackend();
+		});
+
+		dropzone.addEventListener('dragover', (event) => {
+			event.preventDefault();
+			dropzone.classList.add('dragover');
+		});
+
+		dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+		dropzone.addEventListener('drop', (event) => {
+			event.preventDefault();
+			dropzone.classList.remove('dragover');
+			if (activeDragId) {
+				moveEmailToFolder(activeDragId, 'other');
+			}
+		});
+
+		runDemo.addEventListener('click', classifyWithBackend);
+		resetDemo.addEventListener('click', resetBoard);
+		sampleDrop.addEventListener('click', () => {
+			dropzone.classList.add('dragover');
+			setTimeout(() => dropzone.classList.remove('dragover'), 850);
+			showToast('Drop zone highlighted');
+		});
+		liveClassify.addEventListener('click', classifyLiveEmail);
+		liveFillDemo.addEventListener('click', () => {
+			liveSender.value = 'newsletter@offers.com';
+			liveSubject.value = 'Limited time discount inside';
+			liveBody.value = 'Upgrade now for a special holiday offer with instant savings and premium access.';
+			classifyLiveEmail();
+		});
+		[liveSender, liveSubject, liveBody].forEach((field) => {
+			field.addEventListener('input', syncLivePreview);
+		});
+
+		renderFolders();
+		renderMailList();
+		updateCounters();
+		setLiveResult('Waiting for a live classification.', 'ready');
+		summaryConsole.innerHTML = '<div class="console-row"><span>System</span><strong>Waiting for login</strong></div>';
+	</script>
+</body>
+</html>
+
